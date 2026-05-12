@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1280, initial-scale=1.0" />
+<title>BEES One — Automatic calculation set up (illustrative prototype)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  /* ---------- Tokens (illustrative — derived from BEES One reference screenshots) ---------- */
+  :root {
+    --bees-yellow: #FFE60D;
+    --bees-yellow-soft: #FFF6A1;
+    --ink-primary: #0A0A0A;
+    --ink-secondary: #3F3F46;
+    --ink-tertiary: #6B7280;
+    --ink-disabled: #9CA3AF;
+    --surface-app: #F4F5F7;
+    --surface-card: #FFFFFF;
+    --surface-input: #FFFFFF;
+    --surface-input-disabled: #F3F4F6;
+    --surface-overlay: rgba(15, 23, 42, 0.48);
+    --border-default: #E5E7EB;
+    --border-input: #D1D5DB;
+    --selected-blue: #1F5BE0;
+    --selected-blue-soft: #E8F0FF;
+    --success-green: #00A638;
+    --success-green-soft: #DCFCE7;
+    --warning-amber: #B45309;
+    --warning-amber-bg: #FEF3C7;
+    --danger-red: #C81E1E;
+    --danger-red-soft: #FEE2E2;
+    --shadow-card: 0 1px 2px rgba(0,0,0,0.04), 0 1px 1px rgba(0,0,0,0.02);
+    --shadow-modal: 0 12px 32px rgba(0,0,0,0.18);
+    --shadow-toast: 0 8px 24px rgba(0,0,0,0.18);
+    --radius-card: 12px;
+    --radius-input: 6px;
+    --radius-chip: 9999px;
+    --radius-pill: 9999px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--surface-app);
+    color: var(--ink-primary);
+    font-size: 14px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; }
+
+  /* ---------- Layout shell ---------- */
+  .appbar {
+    height: 56px;
+    background: var(--surface-card);
+    border-bottom: 1px solid var(--border-default);
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    gap: 16px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .appbar-left, .appbar-right { display: flex; align-items: center; gap: 12px; }
+  .appbar-left { flex: 1; }
+  .tools-pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 6px 12px; border: 1px solid var(--border-default); border-radius: 6px;
+    font-size: 13px; font-weight: 500; color: var(--ink-secondary); cursor: default;
+  }
+  .tools-grid { display: inline-grid; grid-template-columns: repeat(3, 4px); grid-template-rows: repeat(3, 4px); gap: 2px; }
+  .tools-grid span { background: var(--ink-secondary); border-radius: 1px; width: 4px; height: 4px; }
+  .brand {
+    font-weight: 700; letter-spacing: 0.5px; font-size: 16px;
+    display: inline-flex; align-items: center; gap: 1px;
+  }
+  .brand .b1, .brand .b2 { color: var(--ink-primary); }
+  .appbar-right .bell {
+    width: 36px; height: 36px; display: grid; place-items: center;
+    border-radius: 50%; color: var(--ink-secondary); cursor: default;
+  }
+  .avatar {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: var(--bees-yellow); color: var(--ink-primary);
+    display: grid; place-items: center;
+    font-weight: 700; font-size: 13px; letter-spacing: 0.3px;
+  }
+
+  .shell { display: flex; min-height: calc(100vh - 56px); }
+  .sidebar {
+    width: 56px; background: var(--surface-card); border-right: 1px solid var(--border-default);
+    padding: 8px 0; display: flex; flex-direction: column; gap: 4px; align-items: center;
+    position: sticky; top: 56px; height: calc(100vh - 56px);
+  }
+  .side-expand {
+    width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--border-default);
+    background: var(--surface-card); color: var(--ink-secondary);
+    display: grid; place-items: center; font-size: 12px; cursor: default; margin-bottom: 8px;
+  }
+  .side-item {
+    width: 40px; height: 40px; border-radius: 8px; display: grid; place-items: center;
+    color: var(--ink-tertiary); cursor: default; position: relative;
+  }
+  .side-item.active {
+    background: var(--bees-yellow); color: var(--ink-primary);
+  }
+  .side-item svg { width: 20px; height: 20px; }
+  .side-spacer { flex: 1; }
+  .side-back {
+    width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border-default);
+    color: var(--ink-secondary); display: grid; place-items: center; margin-bottom: 12px;
+  }
+
+  .main {
+    flex: 1;
+    padding: 28px 48px 96px 48px;
+    max-width: 980px;
+    margin: 0 auto;
+    width: 100%;
+  }
+
+  .breadcrumb {
+    color: var(--ink-tertiary);
+    font-size: 13px;
+    margin-bottom: 12px;
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  }
+  .breadcrumb a { color: var(--ink-tertiary); text-decoration: none; }
+  .breadcrumb .sep { color: var(--ink-tertiary); }
+  .breadcrumb strong { color: var(--ink-primary); font-weight: 600; }
+
+  .page-header {
+    margin-bottom: 24px;
+    display: flex; align-items: flex-start; gap: 14px;
+  }
+  .page-header-text { flex: 1; }
+  .page-header h1 {
+    font-size: 24px; font-weight: 700; color: var(--ink-primary); margin-bottom: 4px;
+  }
+  .page-header p { color: var(--ink-secondary); font-size: 14px; max-width: 640px; }
+  .back-btn {
+    width: 32px; height: 32px; border: none; background: transparent;
+    color: var(--ink-primary); display: grid; place-items: center; cursor: pointer;
+    border-radius: 50%; margin-top: 2px;
+  }
+  .back-btn:hover { background: var(--surface-app); }
+  .page-actions { display: flex; align-items: center; gap: 8px; }
+
+  /* ---------- Cards ---------- */
+  .card {
+    background: var(--surface-card);
+    border-radius: var(--radius-card);
+    border: 1px solid var(--border-default);
+    box-shadow: var(--shadow-card);
+    padding: 24px;
+    margin-bottom: 24px;
+  }
+  .card h2 {
+    font-size: 16px; font-weight: 700; color: var(--ink-primary); margin-bottom: 4px;
+  }
+  .card-subtitle {
+    font-size: 13px; color: var(--ink-secondary); margin-bottom: 20px;
+  }
+  .card-header-row {
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 4px;
+  }
+  .card-header-row h2 { margin-bottom: 4px; }
+  .card-header-row .card-subtitle { margin-bottom: 0; max-width: 580px; }
+
+  /* ---------- Form rows ---------- */
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+  .form-group:last-child { margin-bottom: 0; }
+  .form-group label.field-label {
+    font-size: 13px; font-weight: 600; color: var(--ink-primary);
+  }
+  .form-group .helper-text {
+    font-size: 12px; color: var(--ink-tertiary);
+  }
+  .form-group .error-text {
+    font-size: 12px; color: var(--danger-red); margin-top: 4px;
+  }
+
+  select, input[type="text"] {
+    height: 40px;
+    padding: 0 12px;
+    border-radius: var(--radius-input);
+    border: 1px solid var(--border-input);
+    background: var(--surface-input);
+    color: var(--ink-primary);
+    font-family: inherit; font-size: 14px;
+    appearance: none;
+    -webkit-appearance: none;
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    background-size: 14px;
+  }
+  select {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%233F3F46' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
+    padding-right: 36px;
+  }
+  select:disabled, input:disabled {
+    background-color: var(--surface-input-disabled); color: var(--ink-disabled); cursor: not-allowed;
+  }
+  select.has-error, input.has-error { border-color: var(--danger-red); }
+
+  /* ---------- Radio card pattern (mirrors BEES One Level picker) ---------- */
+  .radio-card-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .radio-card {
+    border: 1.5px solid var(--border-input);
+    border-radius: 8px;
+    padding: 14px 16px;
+    cursor: pointer;
+    display: flex; align-items: flex-start; gap: 12px;
+    background: var(--surface-card);
+    transition: border-color 0.12s ease, background 0.12s ease;
+  }
+  .radio-card:hover { border-color: var(--ink-tertiary); }
+  .radio-card.selected {
+    border-color: var(--selected-blue);
+    background: var(--surface-card);
+    box-shadow: 0 0 0 1px var(--selected-blue);
+  }
+  .radio-card input { display: none; }
+  .radio-dot {
+    width: 18px; height: 18px; border-radius: 50%;
+    border: 1.5px solid var(--ink-tertiary);
+    display: grid; place-items: center;
+    flex-shrink: 0; margin-top: 1px;
+  }
+  .radio-card.selected .radio-dot { border-color: var(--selected-blue); }
+  .radio-card.selected .radio-dot::after {
+    content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--selected-blue);
+  }
+  .radio-card-content { display: flex; flex-direction: column; gap: 2px; }
+  .radio-card-title { font-weight: 600; color: var(--ink-primary); }
+  .radio-card-desc { font-size: 12px; color: var(--ink-tertiary); }
+
+  /* ---------- Chip multi-select (statuses) ---------- */
+  .chip-group { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    height: 32px;
+    padding: 0 14px;
+    border-radius: var(--radius-chip);
+    border: 1.5px solid var(--border-input);
+    background: var(--surface-card);
+    color: var(--ink-primary);
+    font-family: inherit; font-size: 13px; font-weight: 500;
+    cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px;
+    transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+  }
+  .chip:hover { border-color: var(--ink-tertiary); }
+  .chip.selected {
+    background: var(--selected-blue);
+    color: #ffffff;
+    border-color: var(--selected-blue);
+  }
+  .chip.selected .chip-check { display: inline-flex; }
+  .chip-check { display: none; align-items: center; justify-content: center; }
+  .chip-group.has-error { padding: 8px; border: 1px dashed var(--danger-red); border-radius: 10px; background: var(--danger-red-soft); }
+
+  /* ---------- Toggle (mirrors BEES One on/off pattern) ---------- */
+  .toggle {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+  }
+  .toggle input { display: none; }
+  .toggle-slider {
+    width: 36px; height: 20px; border-radius: 999px;
+    background: #D1D5DB; position: relative; transition: background 0.18s ease;
+  }
+  .toggle-slider::after {
+    content: ""; position: absolute; top: 2px; left: 2px;
+    width: 16px; height: 16px; border-radius: 50%;
+    background: #fff; transition: transform 0.18s ease;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.15);
+  }
+  .toggle input:checked + .toggle-slider { background: var(--success-green); }
+  .toggle input:checked + .toggle-slider::after { transform: translateX(16px); }
+  .toggle-label-text { font-size: 13px; color: var(--ink-secondary); font-weight: 500; }
+
+  /* ---------- Buttons ---------- */
+  .btn {
+    height: 40px;
+    padding: 0 18px;
+    border-radius: var(--radius-pill);
+    font-family: inherit; font-size: 14px; font-weight: 600;
+    cursor: pointer; border: 1px solid transparent;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    transition: filter 0.12s ease, background 0.12s ease, color 0.12s ease;
+  }
+  .btn-primary {
+    background: var(--ink-primary); color: #ffffff; border-color: var(--ink-primary);
+  }
+  .btn-primary:hover { filter: brightness(1.15); }
+  .btn-primary:disabled {
+    background: var(--ink-disabled); border-color: var(--ink-disabled); cursor: not-allowed;
+  }
+  .btn-secondary {
+    background: transparent; color: var(--ink-primary); border-color: var(--border-input);
+  }
+  .btn-secondary:hover { background: var(--surface-app); }
+  .btn-danger {
+    background: var(--danger-red); color: #fff; border-color: var(--danger-red);
+  }
+  .btn-link {
+    background: transparent; color: var(--selected-blue); border-color: transparent; padding: 0;
+    text-decoration: underline; height: auto;
+  }
+
+  /* ---------- Bottom action bar ---------- */
+  .action-bar {
+    display: flex; justify-content: flex-end; gap: 12px;
+    padding-top: 24px;
+  }
+
+  /* ---------- Table (list view) ---------- */
+  .data-table { width: 100%; background: var(--surface-card); border-radius: var(--radius-card); border: 1px solid var(--border-default); border-collapse: separate; border-spacing: 0; overflow: hidden; }
+  .data-table thead th {
+    background: #FAFBFC; color: var(--ink-secondary); font-weight: 600; font-size: 12px;
+    text-transform: uppercase; letter-spacing: 0.4px;
+    padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--border-default);
+  }
+  .data-table tbody td {
+    padding: 14px 16px; border-bottom: 1px solid var(--border-default); font-size: 13px; color: var(--ink-primary);
+  }
+  .data-table tbody tr:last-child td { border-bottom: none; }
+  .data-table tbody tr { cursor: default; }
+  .data-table tbody tr:hover { background: #FAFBFC; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 2px 10px; border-radius: 999px;
+    font-size: 12px; font-weight: 600;
+  }
+  .pill.on { background: var(--success-green-soft); color: var(--success-green); }
+  .pill.off { background: var(--surface-app); color: var(--ink-tertiary); }
+  .pill-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .table-actions { text-align: right; }
+
+  /* ---------- Empty state ---------- */
+  .empty-state {
+    background: var(--surface-card);
+    border-radius: var(--radius-card);
+    border: 1px dashed var(--border-default);
+    padding: 48px 24px;
+    text-align: center;
+    color: var(--ink-secondary);
+  }
+  .empty-state h2 { font-size: 18px; color: var(--ink-primary); margin-bottom: 6px; }
+  .empty-state p { font-size: 14px; max-width: 480px; margin: 0 auto 16px auto; }
+
+  /* ---------- Modal ---------- */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: var(--surface-overlay);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100;
+  }
+  .modal-card {
+    background: var(--surface-card);
+    border-radius: 12px;
+    box-shadow: var(--shadow-modal);
+    width: 460px; max-width: calc(100vw - 48px);
+    padding: 20px 24px;
+  }
+  .modal-header {
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;
+  }
+  .modal-header h3 { font-size: 18px; font-weight: 700; }
+  .modal-close {
+    background: transparent; border: none; font-size: 22px; line-height: 1; color: var(--ink-secondary);
+    cursor: pointer; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%;
+  }
+  .modal-body { font-size: 14px; color: var(--ink-secondary); margin-bottom: 20px; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 12px; }
+
+  /* ---------- Toast ---------- */
+  .toast {
+    position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%);
+    background: var(--ink-primary); color: #fff;
+    padding: 12px 16px; border-radius: 8px; font-size: 13px; font-weight: 500;
+    display: inline-flex; align-items: center; gap: 10px;
+    box-shadow: var(--shadow-toast);
+    z-index: 50;
+    max-width: 520px;
+  }
+  .toast .toast-icon {
+    width: 20px; height: 20px; border-radius: 50%; background: var(--success-green);
+    display: grid; place-items: center; color: #fff; font-size: 12px;
+  }
+
+  /* ---------- Inline warning banner (mirrors BEES One amber warning) ---------- */
+  .banner {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 12px 14px;
+    background: var(--warning-amber-bg); color: var(--warning-amber);
+    border-left: 3px solid var(--warning-amber);
+    border-radius: 6px;
+    font-size: 13px; margin-bottom: 16px;
+  }
+  .banner.info { background: #E0F2FE; color: #075985; border-left-color: #0EA5E9; }
+
+  /* ---------- Demo nav (illustrative only) ---------- */
+  .demo-nav {
+    position: fixed; bottom: 20px; right: 20px;
+    background: var(--surface-card);
+    border: 1px solid var(--border-default);
+    border-radius: 12px;
+    box-shadow: var(--shadow-modal);
+    padding: 12px;
+    width: 240px;
+    z-index: 30;
+    font-size: 12px;
+  }
+  .demo-nav-title {
+    font-weight: 700; color: var(--ink-primary); margin-bottom: 8px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .demo-nav-title small { color: var(--ink-tertiary); font-weight: 500; }
+  .demo-nav-list { display: flex; flex-direction: column; gap: 4px; }
+  .demo-nav-list button {
+    text-align: left;
+    background: transparent; border: 1px solid var(--border-default);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 12px; color: var(--ink-secondary); cursor: pointer;
+    font-family: inherit;
+  }
+  .demo-nav-list button:hover { background: var(--surface-app); }
+  .demo-nav .collapse-btn {
+    background: transparent; border: none; color: var(--ink-tertiary);
+    cursor: pointer; font-size: 14px; padding: 0;
+  }
+  .demo-nav.collapsed .demo-nav-list { display: none; }
+
+  /* ---------- Utilities ---------- */
+  .hidden { display: none !important; }
+  .row-end { display: flex; justify-content: flex-end; }
+  .stack-12 > * + * { margin-top: 12px; }
+  .disclaimer {
+    margin-top: 8px;
+    font-size: 11px; color: var(--ink-tertiary); font-style: italic;
+  }
+</style>
+</head>
+<body>
+
+<!-- =================== Top app bar =================== -->
+<header class="appbar">
+  <div class="appbar-left">
+    <span class="tools-pill">
+      <span class="tools-grid"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></span>
+      Tools
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+    </span>
+    <span class="brand"><span class="b1">BEES</span><span class="b2">one</span></span>
+  </div>
+  <div class="appbar-right">
+    <span class="bell" aria-label="Notifications">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+    </span>
+    <span class="avatar" title="Demo user">DX</span>
+  </div>
+</header>
+
+<div class="shell">
+  <!-- =================== Left icon rail =================== -->
+  <aside class="sidebar">
+    <div class="side-expand" title="Expand">›</div>
+    <div class="side-item" title="Home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12l9-9 9 9"/><path d="M5 10v10h14V10"/></svg>
+    </div>
+    <div class="side-item" title="Accounts">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+    </div>
+    <div class="side-item" title="Catalog">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+    </div>
+    <div class="side-item" title="Sponsors">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><path d="M16 11h6m-3-3v6"/></svg>
+    </div>
+    <div class="side-item" title="Forms">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 12h8M8 17h6"/></svg>
+    </div>
+    <div class="side-item active" title="Commercial agreements">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="15" y2="17"/></svg>
+    </div>
+    <div class="side-item" title="Tags">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41 13.41 20.59a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle cx="7" cy="7" r="1"/></svg>
+    </div>
+    <div class="side-item" title="Labels">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41 13.41 20.59a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/></svg>
+    </div>
+    <div class="side-item" title="Campaigns">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-8v18l-18-8z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+    </div>
+    <div class="side-spacer"></div>
+    <div class="side-back" title="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg></div>
+  </aside>
+
+  <!-- =================== Main content =================== -->
+  <main class="main">
+    <!-- ---------- LIST VIEW ---------- -->
+    <section id="view-list" class="view">
+      <nav class="breadcrumb">
+        <a>Commercial agreements</a>
+        <span class="sep">/</span>
+        <strong>Automatic calculation set up</strong>
+      </nav>
+
+      <header class="page-header">
+        <div class="page-header-text">
+          <h1>Automatic calculation set up</h1>
+          <p>Configure how Actuals and Orders in Progress are calculated, per Country + Vendor. Configurations apply to the commercial features available for the selected combination.</p>
+          <p class="disclaimer">Illustrative prototype — not a final design. Reference: BEES One Edit template patterns.</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-primary" onclick="goDetail('new')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Add configuration
+          </button>
+        </div>
+      </header>
+
+      <!-- empty state -->
+      <div id="list-empty" class="empty-state">
+        <h2>No configurations yet</h2>
+        <p>Add a configuration for a Country + Vendor combination to start auto-calculating Actuals and Orders in Progress.</p>
+        <button class="btn btn-primary" onclick="goDetail('new')">+ Add your first configuration</button>
+      </div>
+
+      <!-- table -->
+      <table id="list-table" class="data-table hidden">
+        <thead>
+          <tr>
+            <th>Country</th>
+            <th>Vendor</th>
+            <th>Actuals</th>
+            <th>Orders in Progress</th>
+            <th>Last updated</th>
+            <th class="table-actions"></th>
+          </tr>
+        </thead>
+        <tbody id="list-tbody">
+          <!-- rendered by JS -->
+        </tbody>
+      </table>
+    </section>
+
+    <!-- ---------- DETAIL VIEW ---------- -->
+    <section id="view-detail" class="view hidden">
+      <nav class="breadcrumb">
+        <a onclick="goList()">Commercial agreements</a>
+        <span class="sep">/</span>
+        <a onclick="goList()">Automatic calculation set up</a>
+        <span class="sep">/</span>
+        <strong id="detail-crumb">New configuration</strong>
+      </nav>
+
+      <header class="page-header">
+        <button class="back-btn" onclick="goList()" aria-label="Back">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+        </button>
+        <div class="page-header-text">
+          <h1 id="detail-title">New configuration</h1>
+          <p id="detail-subtitle">Define the data source and statuses used to calculate the Actuals and Orders in Progress values for a Country + Vendor combination.</p>
+        </div>
+      </header>
+
+      <!-- Card 1 — Country + Vendor -->
+      <div class="card">
+        <h2>Country and Vendor</h2>
+        <p class="card-subtitle">Only Country + Vendor combinations within your BEES One access are shown.</p>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="field-label" for="country-select">Country</label>
+            <select id="country-select" onchange="onCountryChange()">
+              <option value="">Select a country</option>
+              <option value="BR">Brazil</option>
+              <option value="ZA">South Africa</option>
+              <option value="AR">Argentina</option>
+            </select>
+            <p class="helper-text">Filtered by your BEES One access scope.</p>
+          </div>
+          <div class="form-group">
+            <label class="field-label" for="vendor-select">Vendor</label>
+            <select id="vendor-select" disabled>
+              <option value="">Select a country first</option>
+            </select>
+            <p class="helper-text">Filtered by the selected country and your access scope.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 2 — Actuals -->
+      <div class="card">
+        <h2>Actuals</h2>
+        <p class="card-subtitle">Realized volume calculated from the BEES Orders or Invoices queue, filtered by the selected statuses.</p>
+
+        <div class="form-group">
+          <label class="field-label">Source</label>
+          <div class="radio-card-row">
+            <label class="radio-card" data-source="orders" onclick="trySetActualsSource('orders', event)">
+              <span class="radio-dot"></span>
+              <div class="radio-card-content">
+                <span class="radio-card-title">Orders</span>
+                <span class="radio-card-desc">Calculate Actuals from the BEES Orders queue.</span>
+              </div>
+            </label>
+            <label class="radio-card" data-source="invoices" onclick="trySetActualsSource('invoices', event)">
+              <span class="radio-dot"></span>
+              <div class="radio-card-content">
+                <span class="radio-card-title">Invoices</span>
+                <span class="radio-card-desc">Calculate Actuals from the BEES Invoices queue.</span>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="field-label">Statuses</label>
+          <p class="helper-text">Select at least one status. The calculation includes records that match any of the selected statuses.</p>
+          <div id="actuals-chips" class="chip-group">
+            <!-- chips rendered by JS based on source -->
+          </div>
+          <p class="error-text hidden" id="actuals-error">Select at least one status.</p>
+        </div>
+      </div>
+
+      <!-- Card 3 — Orders in Progress -->
+      <div class="card">
+        <div class="card-header-row">
+          <div>
+            <h2>Orders in Progress</h2>
+            <p class="card-subtitle">Pipeline volume from the BEES Orders queue. Used by Growth Incentives — Invoices is not a valid source for this value.</p>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="oip-toggle" onchange="onOipToggle()">
+            <span class="toggle-slider"></span>
+            <span class="toggle-label-text" id="oip-toggle-label">Disabled</span>
+          </label>
+        </div>
+
+        <div class="form-group hidden" id="oip-statuses-group">
+          <label class="field-label">Statuses</label>
+          <p class="helper-text">Orders namespace only.</p>
+          <div id="oip-chips" class="chip-group">
+            <!-- chips rendered by JS (Orders statuses) -->
+          </div>
+          <p class="error-text hidden" id="oip-error">Select at least one status.</p>
+        </div>
+      </div>
+
+      <div class="action-bar">
+        <button class="btn btn-secondary" onclick="goList()">Cancel</button>
+        <button class="btn btn-primary" onclick="onSave()">Save</button>
+      </div>
+    </section>
+
+    <!-- ---------- NO ACCESS VIEW ---------- -->
+    <section id="view-no-access" class="view hidden">
+      <nav class="breadcrumb">
+        <a>Commercial agreements</a>
+        <span class="sep">/</span>
+        <strong>Automatic calculation set up</strong>
+      </nav>
+
+      <header class="page-header">
+        <div class="page-header-text">
+          <h1>Automatic calculation set up</h1>
+        </div>
+      </header>
+
+      <div class="empty-state">
+        <h2>No access to configure automatic calculation</h2>
+        <p>Your BEES One account doesn't have admin access to any Country + Vendor combination for this section. Contact your Link admin to request access.</p>
+        <button class="btn btn-secondary">Request access</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- =================== Modal — source switch confirmation =================== -->
+<div id="modal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3 id="modal-title">Switch Actuals source?</h3>
+      <button class="modal-close" onclick="closeModal()" aria-label="Close">&times;</button>
+    </div>
+    <p class="modal-body" id="modal-body">Switching the source will clear the statuses you have selected. The status options change between Orders and Invoices and your current selections won't apply.</p>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal()">No, keep current</button>
+      <button class="btn btn-danger" onclick="confirmSourceSwitch()">Yes, switch source</button>
+    </div>
+  </div>
+</div>
+
+<!-- =================== Toast =================== -->
+<div id="toast" class="toast hidden">
+  <span class="toast-icon">
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+  </span>
+  <span id="toast-text">Configuration saved. Changes apply to new orders and invoices going forward.</span>
+</div>
+
+<!-- =================== Demo nav =================== -->
+<aside class="demo-nav" id="demo-nav">
+  <div class="demo-nav-title">
+    <span>Prototype demo flow</span>
+    <button class="collapse-btn" onclick="toggleDemoNav()" id="demo-collapse" aria-label="Collapse">−</button>
+  </div>
+  <div class="demo-nav-list">
+    <button onclick="demoEmptyList()">1 · List — empty</button>
+    <button onclick="demoFilledList()">2 · List — with rows</button>
+    <button onclick="demoNewBlank()">3 · Detail — new (blank)</button>
+    <button onclick="demoNewOrdersFilled()">4 · Detail — Orders selected</button>
+    <button onclick="demoOipOn()">5 · Detail — Orders in Progress on</button>
+    <button onclick="demoValidationError()">6 · Detail — validation error</button>
+    <button onclick="demoInvoicesSelected()">7 · Detail — Invoices source</button>
+    <button onclick="demoSourceSwitchModal()">8 · Source-switch confirm</button>
+    <button onclick="demoSaveSuccess()">9 · Save success + list</button>
+    <button onclick="demoNoAccess()">0 · No-access state</button>
+  </div>
+</aside>
+
+<script>
+  // -------------- Domain constants (mirror HLR §8) --------------
+  const ORDER_STATUSES = [
+    "Pending", "Placed", "Confirmed", "Modified",
+    "Available", "In_transit", "Delivered", "Partial_delivery"
+  ];
+  const INVOICE_STATUSES = ["Open", "Delivered", "Paid", "Overdue", "Closed"];
+  const VENDORS_BY_COUNTRY = {
+    BR: [{ id: "ambev", name: "Ambev" }],
+    ZA: [{ id: "sab", name: "SAB" }],
+    AR: [{ id: "quilmes", name: "Quilmes" }]
+  };
+  const COUNTRY_NAMES = { BR: "Brazil", ZA: "South Africa", AR: "Argentina" };
+
+  // -------------- State --------------
+  let configurations = []; // saved rows
+  let state = {
+    actualsSource: null,       // "orders" | "invoices" | null
+    actualsStatuses: new Set(),
+    oipEnabled: false,
+    oipStatuses: new Set(),
+    pendingSwitchTo: null      // for source-switch modal
+  };
+
+  // -------------- View routing --------------
+  function showView(id) {
+    document.querySelectorAll(".view").forEach(v => v.classList.add("hidden"));
+    document.getElementById(id).classList.remove("hidden");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  function goList() {
+    renderList();
+    showView("view-list");
+  }
+  function goDetail(mode, prefill) {
+    resetDetail();
+    if (prefill) {
+      Object.assign(state, prefill);
+      state.actualsStatuses = new Set(prefill.actualsStatuses || []);
+      state.oipStatuses = new Set(prefill.oipStatuses || []);
+    }
+    document.getElementById("detail-title").textContent =
+      mode === "edit" ? "Edit configuration" : "New configuration";
+    document.getElementById("detail-crumb").textContent =
+      mode === "edit" ? "Edit configuration" : "New configuration";
+    updateDetailUiFromState();
+    renderActualsChips();
+    renderOipChips();
+    showView("view-detail");
+  }
+
+  // -------------- List rendering --------------
+  function renderList() {
+    const empty = document.getElementById("list-empty");
+    const tbody = document.getElementById("list-tbody");
+    const table = document.getElementById("list-table");
+    if (!configurations.length) {
+      empty.classList.remove("hidden");
+      table.classList.add("hidden");
+      return;
+    }
+    empty.classList.add("hidden");
+    table.classList.remove("hidden");
+    tbody.innerHTML = configurations.map((c, i) => `
+      <tr>
+        <td>${COUNTRY_NAMES[c.country] || c.country}</td>
+        <td>${c.vendorName}</td>
+        <td>${c.actualsSource === "orders" ? "Orders" : "Invoices"} · ${c.actualsStatuses.length} status${c.actualsStatuses.length === 1 ? "" : "es"}</td>
+        <td>${c.oipEnabled
+          ? `<span class="pill on"><span class="pill-dot"></span>On · ${c.oipStatuses.length} status${c.oipStatuses.length === 1 ? "" : "es"}</span>`
+          : `<span class="pill off"><span class="pill-dot"></span>Off</span>`}</td>
+        <td>${c.updatedAt} by ${c.updatedBy}</td>
+        <td class="table-actions"><button class="btn btn-link" onclick="editConfig(${i})">Edit</button></td>
+      </tr>
+    `).join("");
+  }
+
+  function editConfig(index) {
+    const c = configurations[index];
+    if (!c) return;
+    goDetail("edit", {
+      country: c.country,
+      vendor: c.vendor,
+      actualsSource: c.actualsSource,
+      actualsStatuses: c.actualsStatuses,
+      oipEnabled: c.oipEnabled,
+      oipStatuses: c.oipStatuses
+    });
+  }
+
+  // -------------- Detail rendering --------------
+  function resetDetail() {
+    state = {
+      actualsSource: null,
+      actualsStatuses: new Set(),
+      oipEnabled: false,
+      oipStatuses: new Set(),
+      pendingSwitchTo: null
+    };
+    document.getElementById("country-select").value = "";
+    document.getElementById("vendor-select").innerHTML = `<option value="">Select a country first</option>`;
+    document.getElementById("vendor-select").disabled = true;
+    document.getElementById("oip-toggle").checked = false;
+    document.getElementById("oip-statuses-group").classList.add("hidden");
+    document.getElementById("oip-toggle-label").textContent = "Disabled";
+    hideError("actuals-error");
+    hideError("oip-error");
+    document.getElementById("actuals-chips").classList.remove("has-error");
+    document.getElementById("oip-chips").classList.remove("has-error");
+    document.querySelectorAll(".radio-card").forEach(rc => rc.classList.remove("selected"));
+  }
+
+  function renderActualsChips() {
+    const wrap = document.getElementById("actuals-chips");
+    if (!state.actualsSource) {
+      wrap.innerHTML = `<span style="color: var(--ink-tertiary); font-size: 13px;">Select a source to see status options.</span>`;
+      return;
+    }
+    const statuses = state.actualsSource === "orders" ? ORDER_STATUSES : INVOICE_STATUSES;
+    wrap.innerHTML = statuses.map(s => `
+      <button class="chip ${state.actualsStatuses.has(s) ? "selected" : ""}" onclick="toggleActualsStatus('${s}')">
+        <span class="chip-check"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+        ${s}
+      </button>
+    `).join("");
+  }
+
+  function renderOipChips() {
+    const wrap = document.getElementById("oip-chips");
+    wrap.innerHTML = ORDER_STATUSES.map(s => `
+      <button class="chip ${state.oipStatuses.has(s) ? "selected" : ""}" onclick="toggleOipStatus('${s}')">
+        <span class="chip-check"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+        ${s}
+      </button>
+    `).join("");
+  }
+
+  function updateDetailUiFromState() {
+    if (state.country) {
+      document.getElementById("country-select").value = state.country;
+      onCountryChange();
+      if (state.vendor) document.getElementById("vendor-select").value = state.vendor;
+    }
+    document.querySelectorAll(".radio-card").forEach(rc => {
+      rc.classList.toggle("selected", rc.dataset.source === state.actualsSource);
+    });
+    document.getElementById("oip-toggle").checked = !!state.oipEnabled;
+    document.getElementById("oip-toggle-label").textContent = state.oipEnabled ? "Enabled" : "Disabled";
+    document.getElementById("oip-statuses-group").classList.toggle("hidden", !state.oipEnabled);
+  }
+
+  // -------------- Country / vendor --------------
+  function onCountryChange() {
+    const country = document.getElementById("country-select").value;
+    state.country = country;
+    const vendorSelect = document.getElementById("vendor-select");
+    if (!country) {
+      vendorSelect.innerHTML = `<option value="">Select a country first</option>`;
+      vendorSelect.disabled = true;
+      return;
+    }
+    const vendors = VENDORS_BY_COUNTRY[country] || [];
+    vendorSelect.innerHTML = `<option value="">Select a vendor</option>` +
+      vendors.map(v => `<option value="${v.id}">${v.name}</option>`).join("");
+    vendorSelect.disabled = false;
+    if (state.vendor) vendorSelect.value = state.vendor;
+    vendorSelect.onchange = () => { state.vendor = vendorSelect.value; };
+  }
+
+  // -------------- Actuals: source + statuses --------------
+  function trySetActualsSource(source, event) {
+    if (event) event.preventDefault();
+    if (state.actualsSource === source) return;
+    if (state.actualsSource && state.actualsStatuses.size > 0) {
+      state.pendingSwitchTo = source;
+      openModal();
+      return;
+    }
+    setActualsSource(source);
+  }
+
+  function setActualsSource(source) {
+    state.actualsSource = source;
+    state.actualsStatuses = new Set();
+    document.querySelectorAll(".radio-card").forEach(rc => {
+      rc.classList.toggle("selected", rc.dataset.source === source);
+    });
+    hideError("actuals-error");
+    document.getElementById("actuals-chips").classList.remove("has-error");
+    renderActualsChips();
+  }
+
+  function toggleActualsStatus(status) {
+    if (!state.actualsSource) return;
+    if (state.actualsStatuses.has(status)) state.actualsStatuses.delete(status);
+    else state.actualsStatuses.add(status);
+    if (state.actualsStatuses.size > 0) {
+      hideError("actuals-error");
+      document.getElementById("actuals-chips").classList.remove("has-error");
+    }
+    renderActualsChips();
+  }
+
+  // -------------- Orders in Progress --------------
+  function onOipToggle() {
+    const checked = document.getElementById("oip-toggle").checked;
+    state.oipEnabled = checked;
+    document.getElementById("oip-toggle-label").textContent = checked ? "Enabled" : "Disabled";
+    document.getElementById("oip-statuses-group").classList.toggle("hidden", !checked);
+    if (!checked) {
+      state.oipStatuses = new Set();
+      hideError("oip-error");
+      document.getElementById("oip-chips").classList.remove("has-error");
+    }
+    renderOipChips();
+  }
+
+  function toggleOipStatus(status) {
+    if (state.oipStatuses.has(status)) state.oipStatuses.delete(status);
+    else state.oipStatuses.add(status);
+    if (state.oipStatuses.size > 0) {
+      hideError("oip-error");
+      document.getElementById("oip-chips").classList.remove("has-error");
+    }
+    renderOipChips();
+  }
+
+  // -------------- Save --------------
+  function onSave() {
+    let ok = true;
+    if (!state.country) {
+      ok = false;
+      document.getElementById("country-select").classList.add("has-error");
+    } else {
+      document.getElementById("country-select").classList.remove("has-error");
+    }
+    const vendorSelect = document.getElementById("vendor-select");
+    if (!vendorSelect.value) {
+      ok = false;
+      vendorSelect.classList.add("has-error");
+    } else {
+      vendorSelect.classList.remove("has-error");
+      state.vendor = vendorSelect.value;
+    }
+    if (!state.actualsSource || state.actualsStatuses.size === 0) {
+      ok = false;
+      showError("actuals-error", state.actualsSource ? "Select at least one status." : "Select a source and at least one status.");
+      document.getElementById("actuals-chips").classList.add("has-error");
+    }
+    if (state.oipEnabled && state.oipStatuses.size === 0) {
+      ok = false;
+      showError("oip-error", "Select at least one status.");
+      document.getElementById("oip-chips").classList.add("has-error");
+    }
+    if (!ok) {
+      showToast("Some fields need attention. Review the errors above.", "error");
+      return;
+    }
+    const vendorName = (VENDORS_BY_COUNTRY[state.country] || []).find(v => v.id === state.vendor)?.name || state.vendor;
+    const idx = configurations.findIndex(c => c.country === state.country && c.vendor === state.vendor);
+    const config = {
+      country: state.country,
+      vendor: state.vendor,
+      vendorName,
+      actualsSource: state.actualsSource,
+      actualsStatuses: [...state.actualsStatuses],
+      oipEnabled: state.oipEnabled,
+      oipStatuses: [...state.oipStatuses],
+      updatedAt: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
+      updatedBy: "Demo user"
+    };
+    if (idx >= 0) configurations[idx] = config; else configurations.push(config);
+    showToast("Configuration saved. Changes apply to new orders and invoices going forward.");
+    goList();
+  }
+
+  // -------------- Modal --------------
+  function openModal() { document.getElementById("modal").classList.remove("hidden"); }
+  function closeModal() {
+    document.getElementById("modal").classList.add("hidden");
+    state.pendingSwitchTo = null;
+  }
+  function confirmSourceSwitch() {
+    if (state.pendingSwitchTo) setActualsSource(state.pendingSwitchTo);
+    closeModal();
+  }
+
+  // -------------- Toast --------------
+  function showToast(message, kind) {
+    const toast = document.getElementById("toast");
+    document.getElementById("toast-text").textContent = message;
+    toast.classList.remove("hidden");
+    clearTimeout(window.__toastTimer);
+    window.__toastTimer = setTimeout(() => toast.classList.add("hidden"), 4500);
+  }
+
+  function showError(id, msg) {
+    const el = document.getElementById(id);
+    if (msg) el.textContent = msg;
+    el.classList.remove("hidden");
+  }
+  function hideError(id) { document.getElementById(id).classList.add("hidden"); }
+
+  // -------------- Demo nav --------------
+  function toggleDemoNav() {
+    const nav = document.getElementById("demo-nav");
+    nav.classList.toggle("collapsed");
+    document.getElementById("demo-collapse").textContent = nav.classList.contains("collapsed") ? "+" : "−";
+  }
+  function demoEmptyList() { configurations = []; goList(); }
+  function demoFilledList() {
+    configurations = [
+      {
+        country: "BR", vendor: "ambev", vendorName: "Ambev",
+        actualsSource: "orders", actualsStatuses: ["Confirmed", "Delivered", "Partial_delivery"],
+        oipEnabled: true, oipStatuses: ["Pending", "Placed", "Confirmed", "Modified", "Available", "In_transit"],
+        updatedAt: "07 May 2026", updatedBy: "A. Admin"
+      },
+      {
+        country: "ZA", vendor: "sab", vendorName: "SAB",
+        actualsSource: "invoices", actualsStatuses: ["Delivered", "Paid", "Closed"],
+        oipEnabled: false, oipStatuses: [],
+        updatedAt: "02 May 2026", updatedBy: "B. Admin"
+      }
+    ];
+    goList();
+  }
+  function demoNewBlank() { goDetail("new"); }
+  function demoNewOrdersFilled() {
+    goDetail("new", {
+      country: "BR", vendor: "ambev",
+      actualsSource: "orders",
+      actualsStatuses: new Set(["Confirmed", "Delivered", "Partial_delivery"]),
+      oipEnabled: false, oipStatuses: new Set()
+    });
+  }
+  function demoOipOn() {
+    goDetail("new", {
+      country: "BR", vendor: "ambev",
+      actualsSource: "orders",
+      actualsStatuses: new Set(["Confirmed", "Delivered", "Partial_delivery"]),
+      oipEnabled: true,
+      oipStatuses: new Set(["Pending", "Placed", "Confirmed", "Modified", "Available", "In_transit"])
+    });
+  }
+  function demoValidationError() {
+    goDetail("new", {
+      country: "BR", vendor: "ambev",
+      actualsSource: "orders",
+      actualsStatuses: new Set(),
+      oipEnabled: true,
+      oipStatuses: new Set()
+    });
+    onSave();
+  }
+  function demoInvoicesSelected() {
+    goDetail("new", {
+      country: "ZA", vendor: "sab",
+      actualsSource: "invoices",
+      actualsStatuses: new Set(["Delivered", "Paid", "Closed"]),
+      oipEnabled: false, oipStatuses: new Set()
+    });
+  }
+  function demoSourceSwitchModal() {
+    goDetail("new", {
+      country: "BR", vendor: "ambev",
+      actualsSource: "orders",
+      actualsStatuses: new Set(["Confirmed", "Delivered"]),
+      oipEnabled: false, oipStatuses: new Set()
+    });
+    state.pendingSwitchTo = "invoices";
+    openModal();
+  }
+  function demoSaveSuccess() {
+    demoFilledList();
+    showToast("Configuration saved. Changes apply to new orders and invoices going forward.");
+  }
+  function demoNoAccess() { showView("view-no-access"); }
+
+  // -------------- Init --------------
+  document.addEventListener("DOMContentLoaded", () => {
+    renderList();
+    showView("view-list");
+  });
+</script>
+</body>
+</html>
